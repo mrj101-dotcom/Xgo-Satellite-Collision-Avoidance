@@ -1,6 +1,6 @@
 # Xgo Satellite Collision Avoidance — v1000.0
 
-**Simulated satellites and debris on orbit rings — spot conjunction
+**Simulated satellites and debris on realistic 3D-style tilted orbits — spot conjunction
 warnings, plan a toy delta-v manoeuvre, and export your scenario.**
 
 © 2026 Joel Garland / Xgo — All rights reserved. Do not copy,
@@ -10,15 +10,19 @@ Suggested price: **US$19**
 
 > **Honest limits: simulation only.** No real satellite tracking, no TLE
 > data, no live positions, and no flight control. Nothing here can move a
-> real spacecraft. The 2D orbit rings flatten real 3D orbits and the
+> real spacecraft. The 3D-style orbital map is a stylised projection — tilts, sizes and speeds are not to scale and are not real positions — and the
 > manoeuvre maths is a simplified teaching model.
 
 ## What it does
 
-- **Orbit map** — canvas with Earth, labelled altitude rings
-  (400–2000 km), your fleet, other satellites and debris, dashed
-  conjunction lines, tap-to-select, play/pause and +1/+10/+60 minute
-  timeline steps
+- **Realistic 3D orbital map** — animated canvas (no external images):
+  shaded Earth sphere with continents, drifting clouds, polar caps,
+  night-side terminator and atmosphere glow, starfield, 3D tilted orbit
+  rings in perspective, satellites with solar panels and debris moving
+  along their orbits with depth scaling and far-side occlusion behind
+  Earth, labels, dashed conjunction lines, tap-to-select, animation
+  pause/resume and 0.5×–4× speed controls, reduced-motion support, plus
+  play/pause and +1/+10/+60 minute timeline steps
 - **Conjunction warnings** — every pair projected 120 simulated minutes
   ahead, sorted by miss distance, with TCA (time of closest approach),
   CRITICAL / HIGH / WATCH levels and a toy risk score; filter by all,

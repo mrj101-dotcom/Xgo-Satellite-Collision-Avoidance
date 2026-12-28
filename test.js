@@ -273,5 +273,40 @@ ok('3D rail selected pop', html.includes('.rail button.on,.rail button.active'))
 ok('3D rail phone tap', html.includes('touch-action:manipulation'));
 ok('3D rail reduced motion', html.includes('@media(prefers-reduced-motion:reduce){.rail button'));
 
+// --- realistic 3D orbital map ---
+ok('3D map marker', html.includes('Realistic 3D orbital map'));
+ok('Earth atmosphere glow', html.includes('atmosphere glow') && html.includes('atmosphere rim'));
+ok('Earth continents and clouds', html.includes('continents: seeded blobs') && html.includes('clouds, drifting'));
+ok('Earth terminator shading', html.includes('terminator: night side'));
+ok('starfield drawn', html.includes('drawStars'));
+ok('tilted orbit planes', html.includes('orbitPlane') && html.includes('18-65 degree tilt'));
+ok('depth scaling', html.includes('depth=z/r') && html.includes('behindEarth'));
+ok('satellites move along orbits', html.includes('animMinutes+=') && html.includes('requestAnimationFrame(animLoop)'));
+ok('pause control present', !!$('animToggle') && $('animToggle').textContent.includes('animation'));
+ok('speed control present', !!$('animSpeed') && $('animSpeed').options.length === 4);
+ok('reduced motion respected', html.includes("matchMedia('(prefers-reduced-motion: reduce)')") && html.includes('@media(prefers-reduced-motion:reduce){canvas#orbit'));
+ok('no external images for map', !/<img/.test(html));
+ok('map labelled stylised not to scale', html.includes('stylised, not to scale'));
+const projA = X.project3D(X.seedObjects()[0], 0, 640, 640);
+ok('project3D returns screen point', isFinite(projA.x) && isFinite(projA.y) && projA.scale > 0.7 && projA.scale < 1.2);
+ok('project3D depth in range', projA.depth >= -1 && projA.depth <= 1);
+const projLater = X.project3D(X.seedObjects()[0], 20, 640, 640);
+ok('satellite moves with visual time', Math.hypot(projLater.x - projA.x, projLater.y - projA.y) > 5);
+ok('higher orbit larger radius', X.orbitRadiusPx(1600, 118, 306) > X.orbitRadiusPx(400, 118, 306));
+ok('orbit planes differ per object', X.orbitPlane(X.seedObjects()[0]).inc !== X.orbitPlane(X.seedObjects()[1]).inc);
+X.setAnimPaused(true);
+ok('animation pauses', X.getAnimState().paused === true && $('animToggle').textContent.includes('Resume'));
+X.setAnimPaused(false);
+ok('animation resumes', X.getAnimState().paused === false && $('animToggle').textContent.includes('Pause'));
+ok('speed setter accepts 2x', X.setAnimSpeed(2) === 2 && X.getAnimState().speed === 2);
+ok('speed setter rejects junk', X.setAnimSpeed(99) === 2);
+$('animSpeed').value = '4'; change($('animSpeed'));
+ok('speed select wires through', X.getAnimState().speed === 4 && $('orbitMsg').textContent.includes('4×'));
+click($('animToggle'));
+ok('pause button toggles', X.getAnimState().paused === true);
+click($('animToggle'));
+ok('resume button toggles', X.getAnimState().paused === false);
+X.setAnimPaused(true); // leave paused so jsdom timers stay quiet
+
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);
