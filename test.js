@@ -285,7 +285,7 @@ ok('satellites move along orbits', html.includes('animMinutes+=') && html.includ
 ok('pause control present', !!$('animToggle') && $('animToggle').textContent.includes('animation'));
 ok('speed control present', !!$('animSpeed') && $('animSpeed').options.length === 4);
 ok('reduced motion respected', html.includes("matchMedia('(prefers-reduced-motion: reduce)')") && html.includes('@media(prefers-reduced-motion:reduce){canvas#orbit'));
-ok('no external images for map', !/<img/.test(html));
+ok('no external images for map', !/<img[^>]+src="https?:/.test(html));
 ok('map labelled stylised not to scale', html.includes('stylised, not to scale'));
 const projA = X.project3D(X.seedObjects()[0], 0, 640, 640);
 ok('project3D returns screen point', isFinite(projA.x) && isFinite(projA.y) && projA.scale > 0.7 && projA.scale < 1.2);
@@ -427,5 +427,9 @@ ok('font: font-weight:500', html.includes('font-weight:500'));
 ok('font: font-size:15px', html.includes('font-size:15px'));
 ok('font: color:#f8fbff', html.includes('color:#f8fbff'));
 ok('font: font-weight:700', html.includes('font-weight:700'));
+
+/* Xgo style + picture guide */
+;(()=>{const _h=require("fs").readFileSync(__dirname+"/index.html","utf8");const _ok=(c,m)=>{if(!c){console.error("FAIL style: "+m);process.exitCode=1;throw new Error(m);}};
+_ok(_h.includes("xgo-watermark"),"watermark");_ok(_h.includes("data:image/webp;base64,"),"embedded icon");_ok(_h.includes("xgo-diagram"),"diagram");_ok(_h.includes("How it works — picture guide"),"picture guide");_ok(_h.includes("Watch orbits")&&_h.includes("Export plan"),"diagram steps");_ok(_h.includes("font-size:15.5px"),"smaller clearer font");})();
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);

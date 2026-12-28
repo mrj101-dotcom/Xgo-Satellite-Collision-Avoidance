@@ -70,3 +70,8 @@ NODE_PATH=~/workspace/test-v130/node_modules node test.js
 
 Ask first, PR-only, and moelzy merges — see `CONTRIBUTING.md`,
 `CODEOWNERS` and `BRANCH-PROTECTION.md`.
+
+
+## Style + picture guide
+- Big transparent 3D realistic icon (`icon.webp`, AI-generated illustration) behind the title writing, spacey 3D icon buttons, smaller clearer font.
+- Labelled SVG picture diagram in Guide/Help: Watch orbits → Spot warning → Plan manoeuvre → Export plan.
