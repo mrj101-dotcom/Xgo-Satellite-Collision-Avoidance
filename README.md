@@ -20,9 +20,16 @@ Suggested price: **US$19**
   night-side terminator and atmosphere glow, starfield, 3D tilted orbit
   rings in perspective, satellites with solar panels and debris moving
   along their orbits with depth scaling and far-side occlusion behind
-  Earth, labels, dashed conjunction lines, tap-to-select, animation
+  Earth, labels, dashed conjunction lines, tap a satellite to track it, animation
   pause/resume and 0.5×–4× speed controls, reduced-motion support, plus
   play/pause and +1/+10/+60 minute timeline steps
+- **Zoom, pan & track/follow** — pinch, mouse-wheel, double-tap or
+  +/− buttons to zoom (60%–500%, smooth animated camera), drag to pan,
+  Reset view; tap a satellite (or Track selected) and the camera follows
+  it while zoomed, with a dashed trail path and a live simulated readout
+  (altitude, speed km/s, period, position, angle, near/far side).
+  Stop tracking releases the camera; dragging also releases follow.
+  Simulated tracking only — not real satellite tracking
 - **Conjunction warnings** — every pair projected 120 simulated minutes
   ahead, sorted by miss distance, with TCA (time of closest approach),
   CRITICAL / HIGH / WATCH levels and a toy risk score; filter by all,
@@ -49,7 +56,7 @@ no account, no internet needed. Everything runs on your device.
 
 ## Tests
 
-159/159 automated tests pass.
+215/215 automated tests pass.
 
 ```
 NODE_PATH=~/workspace/test-v130/node_modules node test.js

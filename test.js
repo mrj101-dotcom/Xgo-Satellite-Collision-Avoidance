@@ -308,5 +308,39 @@ click($('animToggle'));
 ok('resume button toggles', X.getAnimState().paused === false);
 X.setAnimPaused(true); // leave paused so jsdom timers stay quiet
 
+
+// --- zoom / pan / track-follow ---
+ok('zoom buttons present', !!$('zoomIn') && !!$('zoomOut') && !!$('zoomReset') && !!$('zoomLevel'));
+ok('track buttons present', !!$('trackBtn') && !!$('stopTrackBtn') && !!$('trackReadout'));
+ok('pinch/wheel/drag hint', html.includes('Pinch or scroll to zoom') && html.includes('drag to pan'));
+ok('wheel zoom wired', html.includes("addEventListener('wheel'") && html.includes('preventDefault'));
+ok('pinch zoom wired', html.includes('pinchDist') && html.includes('pointermove'));
+ok('drag pan wired', html.includes('targetPanX+=dx'));
+ok('touch-action none for gestures', html.includes('touch-action:none'));
+ok('zoom clamps high', X.setZoom(99) === 5 && X.getViewState().targetZoom === 5);
+ok('zoom clamps low', X.setZoom(0.01) === 0.6);
+X.resetView();
+ok('reset view 100%', X.getViewState().targetZoom === 1 && X.getViewState().targetPanX === 0);
+click($('zoomIn'));
+ok('zoom in button', X.getViewState().targetZoom > 1 && $('zoomLevel').textContent.includes('%'));
+click($('zoomOut')); click($('zoomOut'));
+ok('zoom out button', X.getViewState().targetZoom < 1.35);
+click($('zoomReset'));
+ok('zoom reset button', X.getViewState().targetZoom === 1);
+ok('sim speed LEO plausible', X.simSpeedKmS({alt:550}) > 7.3 && X.simSpeedKmS({alt:550}) < 7.9);
+const trackedObj = X.startTracking(X.getState().objects[0].id);
+ok('start tracking', !!trackedObj && X.getTrackingState().trackingId === trackedObj.id);
+ok('tracking zooms in', X.getViewState().targetZoom >= 2.2);
+ok('stop button shown while tracking', $('stopTrackBtn').hidden === false);
+X.draw();
+ok('track readout simulated', $('trackReadout').textContent.includes('TRACKING') && $('trackReadout').textContent.includes('simulated') && $('trackReadout').textContent.includes('km/s'));
+ok('trail path code', html.includes('tracked trail path') && html.includes('trail.push'));
+click($('stopTrackBtn'));
+ok('stop tracking button', X.getTrackingState().trackingId === null && $('stopTrackBtn').hidden === true);
+click($('trackBtn'));
+ok('track selected button', X.getTrackingState().trackingId === X.getState().selectedId);
+X.stopTracking();
+ok('honest simulated tracking', html.includes('simulated tracking only, not real'));
+
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);

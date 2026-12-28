@@ -39,10 +39,14 @@ textarea{min-height:150px;resize:vertical}
 input[type=range]{padding:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-canvas#orbit{width:100%;max-width:620px;aspect-ratio:1/1;display:block;margin:0 auto;background:#01040a;border:1px solid var(--line);border-radius:14px;box-shadow:0 0 34px rgba(56,189,248,.22),inset 0 0 60px rgba(2,12,27,.9);touch-action:manipulation}
+canvas#orbit{width:100%;max-width:620px;aspect-ratio:1/1;display:block;margin:0 auto;background:#01040a;border:1px solid var(--line);border-radius:14px;box-shadow:0 0 34px rgba(56,189,248,.22),inset 0 0 60px rgba(2,12,27,.9);touch-action:none;cursor:grab}
+canvas#orbit:active{cursor:grabbing}
 .orbitControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:10px}
 .orbitControls label{margin:0}
 .orbitControls select{width:auto;padding:9px 10px}
+.zoomLevel{font-family:monospace;color:var(--cyan,#22d3ee);min-width:52px;text-align:center}
+.trackReadout{margin-top:10px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:rgba(3,17,29,.72);font-family:monospace;font-size:13px;line-height:1.55}
+.trackReadout b{color:#fde68a}
 @media(prefers-reduced-motion:reduce){canvas#orbit{box-shadow:0 0 14px rgba(56,189,248,.14)}}
 .legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;color:var(--muted);font-size:13px;margin-top:10px}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
@@ -168,7 +172,15 @@ button:hover,button:focus-visible{box-shadow:0 0 16px rgba(56,189,248,.45)}
         <option value="2">2× fast</option>
         <option value="4">4× very fast</option>
       </select>
+      <button class="ghost" id="zoomOut" aria-label="Zoom out orbital map">− Zoom out</button>
+      <span class="zoomLevel" id="zoomLevel" aria-live="polite">100%</span>
+      <button class="ghost" id="zoomIn" aria-label="Zoom in orbital map">+ Zoom in</button>
+      <button class="ghost" id="zoomReset">Reset view</button>
+      <button class="act" id="trackBtn">◎ Track selected</button>
+      <button class="ghost" id="stopTrackBtn" hidden>Stop tracking</button>
     </div>
+    <p class="small" style="text-align:center">Pinch or scroll to zoom · drag to pan · tap a satellite to track it (simulated tracking only, not real).</p>
+    <div class="trackReadout" id="trackReadout" role="status">Not tracking. Tap a satellite on the map, or select one and press Track selected.</div>
     <div class="legend">
       <span><span class="dot" style="background:#34d399"></span>Your fleet</span>
       <span><span class="dot" style="background:#22d3ee"></span>Other satellite</span>
@@ -345,7 +357,7 @@ button:hover,button:focus-visible{box-shadow:0 0 16px rgba(56,189,248,.45)}
   <div class="card">
     <h2>Help</h2>
     <h3>How to use it</h3>
-    <p class="small">1. On <strong>Orbit</strong>, watch the animated 3D orbital map (pause it or change its speed under the map), then press Play or Step to advance simulated time and update warnings.<br>
+    <p class="small">1. On <strong>Orbit</strong>, watch the animated 3D orbital map (pinch/scroll/buttons to zoom, drag to pan, tap a satellite to track it with a trail and simulated readout; pause or change speed under the map), then press Play or Step to advance simulated time and update warnings.<br>
     2. On <strong>Alerts</strong>, review conjunction warnings sorted by closest projected pass.<br>
     3. Tap <strong>Plan move</strong> on a warning, choose a delta-v, check the fuel cost, then apply it in the simulation.<br>
     4. Follow every step on the <strong>Log</strong>, and save the scenario from <strong>Export</strong>.</p>
@@ -441,6 +453,46 @@ document.querySelectorAll('nav.rail button').forEach(function(b){b.addEventListe
 
 /* --- Realistic 3D orbital map (canvas, no external images) --- */
 var cachedWarnings=[],lastPositions={},animMinutes=0,animSpeed=1,animPaused=false,animFrame=null,lastFrameAt=0;
+/* --- Zoom / pan / track-follow camera --- */
+var view={zoom:1,targetZoom:1,panX:0,panY:0,targetPanX:0,targetPanY:0};
+var trackingId=null,trail=[],lastTrailAt=0;
+function clampZoom(z){return Math.max(0.6,Math.min(5,z));}
+function clampPan(W,H){var m=Math.max(W||640,H||640)*0.75*view.targetZoom;
+ view.targetPanX=Math.max(-m,Math.min(m,view.targetPanX));
+ view.targetPanY=Math.max(-m,Math.min(m,view.targetPanY));}
+function updateZoomLabel(){var el=$('zoomLevel');if(el)el.textContent=Math.round(view.targetZoom*100)+'%';}
+function setZoom(z,fx,fy,W,H){
+ var old=view.targetZoom,nz=clampZoom(z);if(nz===old){updateZoomLabel();return nz;}
+ if(fx!=null&&fy!=null){var cx=(W||640)/2,cy=(H||640)/2;
+  view.targetPanX=(fx-cx)-((fx-cx)-view.targetPanX)*(nz/old);
+  view.targetPanY=(fy-cy)-((fy-cy)-view.targetPanY)*(nz/old);}
+ view.targetZoom=nz;clampPan(W,H);updateZoomLabel();kickAnim();return nz;}
+function zoomBy(f){return setZoom(view.targetZoom*f);}
+function resetView(){view.targetZoom=1;view.targetPanX=0;view.targetPanY=0;updateZoomLabel();kickAnim();}
+function getViewState(){return{zoom:view.zoom,targetZoom:view.targetZoom,panX:view.panX,panY:view.panY,targetPanX:view.targetPanX,targetPanY:view.targetPanY};}
+function simSpeedKmS(o){return Math.sqrt(398600/(EARTH_R+o.alt));}
+function startTracking(id){var o=byId(id||state.selectedId);if(!o)return null;
+ trackingId=o.id;state.selectedId=o.id;trail=[];
+ if(view.targetZoom<2.2)view.targetZoom=2.2;
+ updateZoomLabel();updateTrackButtons();updateTrackReadout(o,null);kickAnim();
+ $('orbitMsg').textContent='Tracking '+o.name+' (simulated). Camera following — Stop tracking to release.';
+ return o;}
+function stopTracking(silent){if(!trackingId)return;var o=byId(trackingId);trackingId=null;trail=[];
+ updateTrackButtons();
+ var el=$('trackReadout');if(el)el.textContent='Not tracking. Tap a satellite on the map, or select one and press Track selected.';
+ if(!silent)$('orbitMsg').textContent='Stopped tracking'+(o?' '+o.name:'')+'.';
+ kickAnim();}
+function updateTrackButtons(){var t=$('trackBtn'),st=$('stopTrackBtn');if(!t||!st)return;
+ st.hidden=!trackingId;t.textContent=trackingId?'◎ Tracking…':'◎ Track selected';}
+function getTrackingState(){return{trackingId:trackingId,trailPoints:trail.length};}
+function updateTrackReadout(o,p){var el=$('trackReadout');if(!el||!o)return;var tp=posAt(o,animMinutes);
+ el.innerHTML='◎ TRACKING <b>'+esc(o.name)+'</b> (simulated)<br>Altitude '+fmt(o.alt,0)+' km · Speed '+fmt(simSpeedKmS(o),2)+' km/s · Period '+fmt(periodMin(o.alt),1)+' min<br>Position x '+fmt(tp.x,0)+' km · y '+fmt(tp.y,0)+' km · Angle '+fmt(norm(o.angle+speedDegMin(o)*animMinutes),1)+'°'+(p?' · '+(p.depth>=0?'Near side':'Far side'):'')+' · Zoom '+Math.round(view.targetZoom*100)+'%';}
+function kickAnim(){if(window.requestAnimationFrame&&!animFrame)animFrame=requestAnimationFrame(animLoop);draw();}
+function viewSettling(){return Math.abs(view.zoom-view.targetZoom)>0.001||Math.abs(view.panX-view.targetPanX)>0.4||Math.abs(view.panY-view.targetPanY)>0.4;}
+function smoothView(){if(reducedMotion){view.zoom=view.targetZoom;view.panX=view.targetPanX;view.panY=view.targetPanY;return;}
+ var k=0.18;view.zoom+=(view.targetZoom-view.zoom)*k;
+ view.panX+=(view.targetPanX-view.panX)*k;view.panY+=(view.targetPanY-view.panY)*k;
+ if(!viewSettling()){view.zoom=view.targetZoom;view.panX=view.targetPanX;view.panY=view.targetPanY;}}
 var reducedMotion=false;
 try{reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
 if(reducedMotion)animPaused=true;
@@ -618,7 +670,20 @@ function draw(){
  ctx.clearRect(0,0,W,H);ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
  drawStars(ctx,W,H,now);
  var placed=state.objects.map(function(o){
-  var p=project3D(o,animMinutes,W,H);lastPositions[o.id]=p;return{o:o,p:p};});
+  var p=project3D(o,animMinutes,W,H);return{o:o,p:p};});
+ /* track-follow: centre the tracked satellite (simulated) */
+ var tracked=trackingId?placed.filter(function(it){return it.o.id===trackingId;})[0]:null;
+ if(trackingId&&!tracked){trackingId=null;trail=[];updateTrackButtons();}
+ if(tracked){
+  view.targetPanX=-(tracked.p.x-cx)*view.targetZoom;
+  view.targetPanY=-(tracked.p.y-cy)*view.targetZoom;
+  if(now-lastTrailAt>140){lastTrailAt=now;trail.push({x:tracked.p.x,y:tracked.p.y});
+   if(trail.length>90)trail.shift();}
+  updateTrackReadout(tracked.o,tracked.p);
+ }
+ placed.forEach(function(it){var p=it.p;
+  lastPositions[it.o.id]=Object.assign({},p,{x:cx+view.panX+(p.x-cx)*view.zoom,y:cy+view.panY+(p.y-cy)*view.zoom});});
+ ctx.save();ctx.translate(cx+view.panX,cy+view.panY);ctx.scale(view.zoom,view.zoom);ctx.translate(-cx,-cy);
  if(state.settings.rings)placed.forEach(function(it){drawOrbitRing(ctx,it.o,W,H,false);});
  placed.filter(function(it){return it.p.depth<0;})
   .sort(function(a,b){return a.p.depth-b.p.depth;})
@@ -627,10 +692,15 @@ function draw(){
    drawSatelliteGlyph(ctx,it.p,it.o,col,now);});
  drawEarth(ctx,cx,cy,Math.min(W,H)*0.185,now);
  if(state.settings.rings)placed.forEach(function(it){drawOrbitRing(ctx,it.o,W,H,true);});
+ /* tracked trail path */
+ if(trail.length>1){ctx.beginPath();ctx.moveTo(trail[0].x,trail[0].y);
+  trail.forEach(function(pt){ctx.lineTo(pt.x,pt.y);});
+  ctx.strokeStyle='rgba(251,191,36,.75)';ctx.lineWidth=2/view.zoom;ctx.setLineDash([6/view.zoom,4/view.zoom]);ctx.stroke();ctx.setLineDash([]);}
  /* warning links on the near side */
  ctx.setLineDash([5,5]);
+ var rawById={};placed.forEach(function(it){rawById[it.o.id]=it.p;});
  cachedWarnings.forEach(function(w){
-  var pa=lastPositions[w.aId],pb=lastPositions[w.bId];if(!pa||!pb||pa.behindEarth||pb.behindEarth)return;
+  var pa=rawById[w.aId],pb=rawById[w.bId];if(!pa||!pb||pa.behindEarth||pb.behindEarth)return;
   ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);
   ctx.strokeStyle=w.level==='CRITICAL'?'rgba(251,113,133,.95)':'rgba(251,191,36,.8)';ctx.lineWidth=1.6;ctx.stroke();});
  ctx.setLineDash([]);
@@ -648,6 +718,7 @@ function draw(){
     ctx.fillStyle=o.id===state.selectedId?'#fde68a':'#dff3fd';ctx.fillText(label,lx,ly);
    }
   });
+ ctx.restore();
  if(state.settings.labels){
   var sel=byId(state.selectedId);
   if(sel){ctx.fillStyle='rgba(143,179,199,.92)';ctx.font='11px monospace';
@@ -656,7 +727,7 @@ function draw(){
 }
 function animLoop(ts){
  animFrame=null;
- if(animPaused||reducedMotion)return;
+ if((animPaused||reducedMotion)&&!viewSettling()&&!trackingId)return;
  var page=$('page-orbit');
  if(!page||!page.classList.contains('on')||document.hidden){
   animFrame=requestAnimationFrame(animLoop);return;
@@ -664,8 +735,8 @@ function animLoop(ts){
  if(!lastFrameAt)lastFrameAt=ts;
  var dt=Math.min(100,ts-lastFrameAt);
  if(dt>=30){ /* about 30fps: smooth on phones, easy on battery */
-  animMinutes+=dt/1000*2.2*animSpeed; /* visual minutes per real second at 1x */
-  lastFrameAt=ts;draw();
+  if(!animPaused&&!reducedMotion)animMinutes+=dt/1000*2.2*animSpeed;
+  smoothView();lastFrameAt=ts;draw();
  }
  animFrame=requestAnimationFrame(animLoop);
 }
@@ -673,7 +744,7 @@ function startAnim(){
  var btn=$('animToggle');
  if(btn){btn.textContent=animPaused?'▶ Resume animation':'⏸ Pause animation';
   btn.setAttribute('aria-pressed',animPaused?'true':'false');}
- if(animPaused||reducedMotion){draw();return;}
+ if((animPaused||reducedMotion)&&!viewSettling()&&!trackingId){draw();return;}
  if(!animFrame&&window.requestAnimationFrame)animFrame=requestAnimationFrame(animLoop);
 }
 function setAnimPaused(v){animPaused=!!v;lastFrameAt=0;startAnim();}
@@ -812,14 +883,16 @@ $('planForSelected').addEventListener('click',function(){
  if(o&&o.type==='own'){$('mvSat').value=o.id;renderManoeuvre();showPage('manoeuvre');}
  else{showPage('manoeuvre');$('mvMsg').textContent='Selected object is not in your fleet — pick one of your satellites to manoeuvre.';}
 });
+var suppressClickUntil=0;
 $('orbit').addEventListener('click',function(ev){
+ if(Date.now()<suppressClickUntil)return;
  var cv=$('orbit'),r=cv.getBoundingClientRect();if(!r.width)return;
  var x=(ev.clientX-r.left)/r.width*cv.width,y=(ev.clientY-r.top)/r.height*cv.height;
  var best=null,bd=1e9;
  state.objects.forEach(function(o){var p=lastPositions[o.id]||project3D(o,animMinutes,cv.width,cv.height);
   if(p.behindEarth)return;
   var d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=o;}});
- if(best&&bd<Math.max(34,cv.width*0.09)){state.selectedId=best.id;save();renderAll();$('orbitMsg').textContent='Selected '+best.name+'.';}
+ if(best&&bd<Math.max(34,cv.width*0.09)){state.selectedId=best.id;save();renderAll();startTracking(best.id);}
 });
 document.querySelectorAll('[data-filter]').forEach(function(b){b.addEventListener('click',function(){
  alertFilter=b.dataset.filter;
@@ -973,13 +1046,56 @@ $('animSpeed').addEventListener('change',function(){
  setAnimSpeed($('animSpeed').value);
  $('orbitMsg').textContent='Orbital map animation speed '+animSpeed+'×.';});
 try{window.addEventListener('resize',function(){draw();});}catch(e){}
+/* --- zoom / pan / pinch / track controls --- */
+$('zoomIn').addEventListener('click',function(){zoomBy(1.35);$('orbitMsg').textContent='Zoom '+Math.round(view.targetZoom*100)+'%.';});
+$('zoomOut').addEventListener('click',function(){zoomBy(1/1.35);$('orbitMsg').textContent='Zoom '+Math.round(view.targetZoom*100)+'%.';});
+$('zoomReset').addEventListener('click',function(){stopTracking(true);resetView();$('orbitMsg').textContent='View reset to 100%.';});
+$('trackBtn').addEventListener('click',function(){startTracking(state.selectedId);});
+$('stopTrackBtn').addEventListener('click',function(){stopTracking();});
+(function(){
+ var cv=$('orbit'),pointers={},pinchDist=0,dragMoved=0,lastX=0,lastY=0;
+ function canvasPoint(ev){var r=cv.getBoundingClientRect();
+  return{x:(ev.clientX-r.left)/r.width*cv.width,y:(ev.clientY-r.top)/r.height*cv.height,sx:cv.width/r.width,sy:cv.height/r.height};}
+ cv.addEventListener('wheel',function(ev){ev.preventDefault();var pt=canvasPoint(ev);
+  setZoom(view.targetZoom*Math.exp(-ev.deltaY*0.0015),pt.x,pt.y,cv.width,cv.height);},{passive:false});
+ cv.addEventListener('dblclick',function(ev){var pt=canvasPoint(ev);
+  setZoom(view.targetZoom>1.4?1:2.5,pt.x,pt.y,cv.width,cv.height);});
+ cv.addEventListener('pointerdown',function(ev){pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  dragMoved=0;lastX=ev.clientX;lastY=ev.clientY;pinchDist=0;
+  try{cv.setPointerCapture(ev.pointerId);}catch(e){}});
+ cv.addEventListener('pointermove',function(ev){
+  if(!pointers[ev.pointerId])return;
+  pointers[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+  var ids=Object.keys(pointers),r=cv.getBoundingClientRect();
+  if(ids.length===2){
+   var a=pointers[ids[0]],b=pointers[ids[1]];
+   var d=Math.hypot(a.x-b.x,a.y-b.y);
+   var mid={x:((a.x+b.x)/2-r.left)/r.width*cv.width,y:((a.y+b.y)/2-r.top)/r.height*cv.height};
+   if(pinchDist>0&&d>0)setZoom(view.targetZoom*(d/pinchDist),mid.x,mid.y,cv.width,cv.height);
+   pinchDist=d;dragMoved+=10;suppressClickUntil=Date.now()+350;
+  }else if(ids.length===1){
+   var dx=(ev.clientX-lastX)*(cv.width/r.width),dy=(ev.clientY-lastY)*(cv.height/r.height);
+   dragMoved+=Math.abs(dx)+Math.abs(dy);
+   if(dragMoved>8){
+    if(trackingId)stopTracking(true);
+    view.targetPanX+=dx;view.targetPanY+=dy;clampPan(cv.width,cv.height);
+    suppressClickUntil=Date.now()+350;kickAnim();
+   }
+   lastX=ev.clientX;lastY=ev.clientY;
+  }});
+ function endPointer(ev){delete pointers[ev.pointerId];pinchDist=0;
+  if(dragMoved>8)suppressClickUntil=Date.now()+350;}
+ cv.addEventListener('pointerup',endPointer);
+ cv.addEventListener('pointercancel',endPointer);
+})();
+updateZoomLabel();updateTrackButtons();
 renderAll();
 startAnim();
 window.XgoSat={getState:function(){return state;},stepSim:stepSim,computeConjunctions:computeConjunctions,
  fuelCostKg:fuelCostKg,manoeuvreEffect:manoeuvreEffect,projected:projected,distAt:distAt,
  periodMin:periodMin,levelFor:levelFor,exportData:exportData,showPage:showPage,seedObjects:seedObjects,
  project3D:project3D,orbitPlane:orbitPlane,orbitRadiusPx:orbitRadiusPx,draw:draw,
- setAnimPaused:setAnimPaused,setAnimSpeed:setAnimSpeed,
+ setAnimPaused:setAnimPaused,setAnimSpeed:setAnimSpeed,setZoom:setZoom,zoomBy:zoomBy,resetView:resetView,getViewState:getViewState,startTracking:startTracking,stopTracking:stopTracking,getTrackingState:getTrackingState,simSpeedKmS:simSpeedKmS,
  getAnimState:function(){return{paused:animPaused,speed:animSpeed,visualMinutes:animMinutes,reducedMotion:reducedMotion,positions:lastPositions};}};
 })();
 </script>
