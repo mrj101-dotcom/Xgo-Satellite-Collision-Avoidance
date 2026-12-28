@@ -408,5 +408,20 @@ ok('Earth city lights night side', html.includes('city lights on the night side'
 ok('Earth sphere projection', html.includes('orthographic') && html.includes('clipFront'));
 ok('Earth no external texture', !/earth[^"']*\.(png|jpg|jpeg|webp)/i.test(html));
 
+
+/* spacey cosmic icon buttons */
+ok('spacey: Spacey cosmic icon buttons', html.includes('Spacey cosmic icon buttons'));
+ok('spacey: nebula', html.includes('nebula'));
+ok('spacey: orbit ring', html.includes('orbit ring'));
+ok('spacey: starTwinkle', html.includes('starTwinkle'));
+ok('spacey: orbitRing', html.includes('orbitRing'));
+ok('spacey: radial-gradient(1.5px', html.includes('radial-gradient(1.5px'));
+
+/* readable font pass */
+ok('font: Readable font pass', html.includes('Readable font pass'));
+ok('font: font-size:17px', html.includes('font-size:17px'));
+ok('font: line-height:1.65', html.includes('line-height:1.65'));
+ok('font: letter-spacing:.015em', html.includes('letter-spacing:.015em'));
+ok('font: font-size:12.5px', html.includes('font-size:12.5px'));
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);
