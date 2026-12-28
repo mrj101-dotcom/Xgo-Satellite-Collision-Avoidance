@@ -276,8 +276,8 @@ ok('3D rail reduced motion', html.includes('@media(prefers-reduced-motion:reduce
 // --- realistic 3D orbital map ---
 ok('3D map marker', html.includes('Realistic 3D orbital map'));
 ok('Earth atmosphere glow', html.includes('atmosphere glow') && html.includes('atmosphere rim'));
-ok('Earth continents and clouds', html.includes('continents: seeded blobs') && html.includes('clouds, drifting'));
-ok('Earth terminator shading', html.includes('terminator: night side'));
+ok('Earth continents and clouds', html.includes('REAL_EARTH_LAND') && html.includes('REAL_EARTH_CLOUDS'));
+ok('Earth terminator shading', html.includes('terminator: soft night side'));
 ok('starfield drawn', html.includes('drawStars'));
 ok('tilted orbit planes', html.includes('orbitPlane') && html.includes('18-65 degree tilt'));
 ok('depth scaling', html.includes('depth=z/r') && html.includes('behindEarth'));
@@ -341,6 +341,72 @@ click($('trackBtn'));
 ok('track selected button', X.getTrackingState().trackingId === X.getState().selectedId);
 X.stopTracking();
 ok('honest simulated tracking', html.includes('simulated tracking only, not real'));
+
+// --- zoom gestures: real wheel / pinch / drag / tap events ---
+X.stopTracking(); X.resetView();
+const orbitEl = $('orbit');
+const ptr = (type, id, x, y) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.pointerId = id; e.clientX = x; e.clientY = y; orbitEl.dispatchEvent(e); };
+const wheelEv = (dy, mode) => { const e = new w.Event('wheel', { bubbles: true, cancelable: true }); e.deltaY = dy; e.deltaMode = mode || 0; e.clientX = 320; e.clientY = 320; orbitEl.dispatchEvent(e); };
+const clickAt = (x, y) => orbitEl.dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+wheelEv(-240);
+ok('wheel event zooms in', X.getViewState().targetZoom > 1.3);
+ok('zoom smooths toward target, not instant', X.getViewState().zoom < X.getViewState().targetZoom);
+wheelEv(240);
+ok('wheel event zooms back out', Math.abs(X.getViewState().targetZoom - 1) < 0.01);
+wheelEv(-3, 1);
+ok('wheel line-mode delta handled', X.getViewState().targetZoom > 1.05);
+X.resetView();
+ptr('pointerdown', 1, 300, 320); ptr('pointerdown', 2, 340, 320); ptr('pointermove', 2, 380, 320);
+ok('pinch event zooms in', X.getViewState().targetZoom > 1.8);
+ptr('pointerup', 2, 380, 320);
+const panBeforePinchDrag = X.getViewState().targetPanX;
+ptr('pointermove', 1, 310, 320);
+ok('pinch-to-drag has no pan jump', Math.abs(X.getViewState().targetPanX - panBeforePinchDrag) < 40);
+ptr('pointerup', 1, 310, 320);
+const selAfterPinch = X.getState().selectedId;
+clickAt(310, 320);
+ok('click after pinch does not select', X.getState().selectedId === selAfterPinch);
+X.stopTracking(); X.resetView();
+const selBeforeDrag = X.getState().selectedId;
+ptr('pointerdown', 1, 200, 200); ptr('pointermove', 1, 260, 240); ptr('pointerup', 1, 260, 240);
+ok('drag event pans the map', X.getViewState().targetPanX > 30 && X.getViewState().targetPanY > 20);
+clickAt(260, 240);
+ok('click after drag does not select (drag, not tap)', X.getState().selectedId === selBeforeDrag);
+X.resetView();
+ptr('pointerdown', 1, 0, 0); ptr('pointermove', 1, 5000, 0); ptr('pointerup', 1, 5000, 0);
+ok('pan is clamped', X.getViewState().targetPanX <= 0.75 * 640 * X.getViewState().targetZoom + 0.001);
+clickAt(5000, 0); // consume the suppressed post-drag click
+X.stopTracking(); X.resetView();
+const vmNow = X.getAnimState().visualMinutes;
+let tapObj = null, tapPt = null, bestGap = -1;
+X.getState().objects.forEach(o => {
+  const p = X.project3D(o, vmNow, 640, 640); if (p.behindEarth) return;
+  let gap = 1e9;
+  X.getState().objects.forEach(q => { if (q !== o) { const r = X.project3D(q, vmNow, 640, 640); if (!r.behindEarth) gap = Math.min(gap, Math.hypot(p.x - r.x, p.y - r.y)); } });
+  if (gap > bestGap && o.id !== X.getState().selectedId) { bestGap = gap; tapObj = o; tapPt = p; }
+});
+ok('tap target found on map', !!tapObj && bestGap > 20);
+ptr('pointerdown', 1, tapPt.x, tapPt.y); ptr('pointermove', 1, tapPt.x + 3, tapPt.y + 2); ptr('pointerup', 1, tapPt.x + 3, tapPt.y + 2);
+clickAt(tapPt.x + 3, tapPt.y + 2);
+ok('tap still selects the object', X.getState().selectedId === tapObj.id);
+X.stopTracking(); X.resetView();
+ok('reset view after gestures', X.getViewState().targetZoom === 1 && X.getViewState().targetPanX === 0 && X.getViewState().targetPanY === 0);
+ok('reduced-motion zoom snaps instantly', html.includes('if(reducedMotion){view.zoom=view.targetZoom'));
+ok('tap-vs-drag displacement threshold', html.includes('tap vs drag by displacement'));
+
+// --- realistic procedural Earth ---
+ok('realistic Earth renderer', html.includes('drawRealisticEarth'));
+ok('Earth Australia/Asia start view', html.includes('122-animMinutes*0.55'));
+ok('Earth detailed Australia polygon', html.includes('142,-11') && html.includes('153,-28'));
+ok('Earth biome detail', html.includes('REAL_EARTH_BIOME') && html.includes('Australian interior'));
+ok('Earth mountain ranges', html.includes('REAL_EARTH_RANGES') && html.includes('Himalayas'));
+ok('Earth swirling clouds', html.includes('swirling cloud systems'));
+ok('Earth ice caps', html.includes('Arctic ice cap') && html.includes('Antarctic crescent'));
+ok('Earth ocean shading', html.includes('ocean sphere') && html.includes('sun glint'));
+ok('Earth specular highlight', html.includes('final specular highlight'));
+ok('Earth city lights night side', html.includes('city lights on the night side'));
+ok('Earth sphere projection', html.includes('orthographic') && html.includes('clipFront'));
+ok('Earth no external texture', !/earth[^"']*\.(png|jpg|jpeg|webp)/i.test(html));
 
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);

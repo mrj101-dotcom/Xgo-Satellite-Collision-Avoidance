@@ -16,8 +16,12 @@ Suggested price: **US$19**
 ## What it does
 
 - **Realistic 3D orbital map** — animated canvas (no external images):
-  shaded Earth sphere with continents, drifting clouds, polar caps,
-  night-side terminator and atmosphere glow, starfield, 3D tilted orbit
+  realistic procedural Earth (no external images): detailed continent
+  outlines projected on a sphere with Australia and Asia in view first,
+  rotating with limb foreshortening, ocean shading and sun glint, biome
+  detail, mountain ranges, swirling clouds, Arctic/Antarctic ice caps,
+  night-side terminator with city lights, specular highlight and
+  atmosphere rim, starfield, 3D tilted orbit
   rings in perspective, satellites with solar panels and debris moving
   along their orbits with depth scaling and far-side occlusion behind
   Earth, labels, dashed conjunction lines, tap a satellite to track it, animation
@@ -56,7 +60,7 @@ no account, no internet needed. Everything runs on your device.
 
 ## Tests
 
-215/215 automated tests pass.
+242/242 automated tests pass.
 
 ```
 NODE_PATH=~/workspace/test-v130/node_modules node test.js
