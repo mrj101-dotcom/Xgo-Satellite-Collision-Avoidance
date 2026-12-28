@@ -419,9 +419,13 @@ ok('spacey: radial-gradient(1.5px', html.includes('radial-gradient(1.5px'));
 
 /* readable font pass */
 ok('font: Readable font pass', html.includes('Readable font pass'));
-ok('font: font-size:17px', html.includes('font-size:17px'));
-ok('font: line-height:1.65', html.includes('line-height:1.65'));
+ok('font: font-size:15.5px', html.includes('font-size:15.5px'));
+ok('font: line-height:1.55', html.includes('line-height:1.55'));
 ok('font: letter-spacing:.015em', html.includes('letter-spacing:.015em'));
-ok('font: font-size:12.5px', html.includes('font-size:12.5px'));
+ok('font: font-size:11.5px', html.includes('font-size:11.5px'));
+ok('font: font-weight:500', html.includes('font-weight:500'));
+ok('font: font-size:15px', html.includes('font-size:15px'));
+ok('font: color:#f8fbff', html.includes('color:#f8fbff'));
+ok('font: font-weight:700', html.includes('font-weight:700'));
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);
