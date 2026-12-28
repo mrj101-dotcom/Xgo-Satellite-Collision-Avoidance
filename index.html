@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xgo Satellite Collision Avoidance — v1000.0</title>
+<style>
+*{box-sizing:border-box}
+:root{--accent:#22d3ee;--bg:#050b12;--panel:#0a1622;--panel2:#0d1e2e;--line:#1c3a4d;--text:#e6f4fb;--muted:#8fb3c7;--bad:#fb7185;--warn:#fbbf24;--good:#34d399;--fs:16px}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs)}
+body{padding-left:68px}
+nav.rail{position:fixed;left:0;top:0;width:60px;height:100dvh;background:#07121d;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:10px 6px;overflow-y:auto;scrollbar-width:thin;z-index:10}
+nav.rail button{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:10px;padding:8px 2px;cursor:pointer;font:inherit;font-size:11px;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto}
+nav.rail button .ic{font-size:20px;line-height:1}
+nav.rail button.on{color:var(--accent);border-color:var(--accent);background:var(--panel2)}
+nav.rail button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:980px;margin:0 auto;padding:16px 14px 40px}
+header.top{border:1px solid var(--line);background:linear-gradient(160deg,var(--panel2),var(--panel));border-radius:14px;padding:16px;margin-bottom:12px}
+h1{font-size:24px;margin:0 0 6px;line-height:1.2}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:14px 0 8px}
+.sub{color:var(--muted);margin:0;line-height:1.5}
+.badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;margin:8px 6px 0 0}
+.badge.price{border-color:var(--warn);color:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;min-width:0}
+.stat b{display:block;font-size:20px;color:var(--accent);overflow-wrap:anywhere}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.page{display:none}.page.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>*{min-width:0}
+button.act{background:var(--accent);color:#03202b;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer}
+button.ghost.on{border-color:var(--accent);color:var(--accent)}
+button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad);border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;background:#06101a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit}
+textarea{min-height:150px;resize:vertical}
+input[type=range]{padding:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+canvas#orbit{width:100%;max-width:620px;aspect-ratio:1/1;display:block;margin:0 auto;background:#03090f;border:1px solid var(--line);border-radius:14px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;color:var(--muted);font-size:13px;margin-top:10px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.item{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:8px;background:var(--panel2)}
+.item .row{justify-content:space-between}
+.item p{margin:6px 0;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;border:1px solid var(--line);color:var(--muted)}
+.tag.critical{color:#fff;background:#be123c;border-color:#be123c}
+.tag.high{color:#1a1000;background:var(--warn);border-color:var(--warn)}
+.tag.watch{color:var(--warn);border-color:var(--warn)}
+.tag.clear,.tag.own{color:var(--good);border-color:var(--good)}
+.tag.debris{color:var(--bad);border-color:var(--bad)}
+.msg{min-height:22px;color:var(--accent);margin:10px 0 0;line-height:1.5}
+.small{color:var(--muted);font-size:13px;line-height:1.55}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:10px 0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right;font-weight:700}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{border-left:3px solid var(--accent);padding:6px 0 6px 12px;margin-bottom:8px;line-height:1.5}
+.timeline li.warnEv{border-left-color:var(--bad)}
+.timeline time{color:var(--muted);font-size:12px;display:block}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:18px 8px;line-height:1.6}
+.posGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.posGrid button{text-align:left}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}h1{font-size:21px}main{padding:12px 10px 36px}}
+@media print{nav.rail,.noPrint{display:none}body{padding-left:0;background:#fff;color:#000}.card,header.top{background:#fff;color:#000;border-color:#999}}
+
+/* Transparent satellite background art (inline SVG, no external images) */
+.sat-bg{position:fixed;right:-10vw;top:4vh;width:min(88vw,640px);height:auto;opacity:.17;pointer-events:none;z-index:0;user-select:none}
+main,.layout{position:relative;z-index:1}
+.card,header.top,.stat,.item,.packet,.qitem{background-color:color-mix(in srgb,var(--panel,#0a1622) 88%,transparent)}
+@media(max-width:640px){.sat-bg{right:-28vw;top:2vh;width:105vw;opacity:.11}}
+@media print{.sat-bg{display:none}}
+
+/* SUPER TECH layer */
+body{background-image:radial-gradient(circle at 18% 12%,rgba(56,189,248,.16),transparent 34%),radial-gradient(circle at 88% 8%,rgba(52,211,153,.12),transparent 30%),radial-gradient(rgba(186,230,253,.55) 1px,transparent 1.4px),radial-gradient(rgba(125,211,252,.35) 1px,transparent 1.4px),linear-gradient(rgba(56,189,248,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.055) 1px,transparent 1px);background-size:auto,auto,110px 110px,170px 170px,44px 44px,44px 44px;background-position:0 0,0 0,12px 20px,70px 90px,0 0,0 0;background-attachment:fixed}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;background:repeating-linear-gradient(0deg,rgba(125,211,252,.028) 0 1px,transparent 1px 4px);mix-blend-mode:screen}
+.sat-bg{filter:drop-shadow(0 0 18px rgba(56,189,248,.55)) drop-shadow(0 0 42px rgba(52,211,153,.25));animation:satFloat 9s ease-in-out infinite alternate}
+@keyframes satFloat{from{transform:translateY(-6px) rotate(-1deg)}to{transform:translateY(10px) rotate(1.2deg)}}
+.hud{position:fixed;inset:10px;pointer-events:none;z-index:25}
+.hud i{position:absolute;width:34px;height:34px;border:2px solid rgba(56,189,248,.65);filter:drop-shadow(0 0 6px rgba(56,189,248,.8))}
+.hud i:nth-child(1){left:64px;top:0;border-right:0;border-bottom:0}
+.hud i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.hud i:nth-child(3){left:64px;bottom:0;border-right:0;border-top:0}
+.hud i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+h1{text-shadow:0 0 14px rgba(56,189,248,.55),0 0 34px rgba(52,211,153,.25);letter-spacing:.01em}
+.card,header.top,.stat,.item,.packet,.qitem{box-shadow:0 0 0 1px rgba(56,189,248,.08),0 0 22px rgba(56,189,248,.10),inset 0 0 24px rgba(56,189,248,.035)}
+button{transition:box-shadow .18s,transform .18s}
+button:hover,button:focus-visible{box-shadow:0 0 16px rgba(56,189,248,.45)}
+@media(max-width:640px){.hud{inset:6px}.hud i{width:22px;height:22px}.hud i:nth-child(1),.hud i:nth-child(3){left:60px}body::after{background:repeating-linear-gradient(0deg,rgba(125,211,252,.02) 0 1px,transparent 1px 5px)}}
+@media(prefers-reduced-motion:reduce){.sat-bg{animation:none}}
+@media print{.hud,body::after{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<svg class="sat-bg" viewBox="0 0 640 420" aria-hidden="true" focusable="false">
+<ellipse cx="320" cy="215" rx="300" ry="118" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="8 10" transform="rotate(-14 320 215)"/>
+<g fill="#bae6fd"><circle cx="70" cy="55" r="3"/><circle cx="150" cy="30" r="2"/><circle cx="540" cy="45" r="3"/><circle cx="590" cy="150" r="2"/><circle cx="95" cy="340" r="2"/><circle cx="500" cy="365" r="3"/><circle cx="410" cy="70" r="2"/><circle cx="230" cy="375" r="2"/></g>
+<g transform="rotate(-14 320 210)">
+<rect x="55" y="165" width="185" height="92" rx="8" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="3"/>
+<rect x="400" y="165" width="185" height="92" rx="8" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="3"/>
+<g stroke="#e0f2fe" stroke-width="2"><path d="M101 165v92M147 165v92M193 165v92M55 211h185M446 165v92M492 165v92M538 165v92M400 211h185"/></g>
+<rect x="240" y="185" width="160" height="52" rx="8" fill="#164e63" stroke="#7dd3fc" stroke-width="3"/>
+<rect x="272" y="140" width="96" height="140" rx="16" fill="#e2e8f0" stroke="#38bdf8" stroke-width="4"/>
+<rect x="292" y="162" width="56" height="42" rx="8" fill="#f59e0b"/>
+<circle cx="320" cy="238" r="18" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/><circle cx="320" cy="238" r="7" fill="#38bdf8"/>
+<path d="M320 140v-48" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/><circle cx="320" cy="84" r="10" fill="#fbbf24"/>
+<path d="M368 262q58 34 34 84q-62-8-78-52" fill="#cbd5e1" stroke="#38bdf8" stroke-width="3"/>
+</g>
+<g fill="none" stroke="#34d399" stroke-width="5" stroke-linecap="round"><path d="M430 320q42 42 0 86"/><path d="M462 300q66 66 0 126"/></g>
+<ellipse cx="320" cy="215" rx="262" ry="96" fill="none" stroke="#34d399" stroke-width="2" opacity=".7" transform="rotate(10 320 215)"/><ellipse cx="320" cy="215" rx="205" ry="150" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3 9" opacity=".6" transform="rotate(-28 320 215)"/></svg>
+
+<nav class="rail" aria-label="Main">
+  <button data-page="orbit" class="on"><span class="ic">◎</span>Orbit</button>
+  <button data-page="alerts"><span class="ic">⚠</span>Alerts</button>
+  <button data-page="manoeuvre"><span class="ic">➤</span>Move</button>
+  <button data-page="objects"><span class="ic">✦</span>Objects</button>
+  <button data-page="timeline"><span class="ic">☰</span>Log</button>
+  <button data-page="export"><span class="ic">⇪</span>Export</button>
+  <button data-page="settings"><span class="ic">⚙</span>Set</button>
+  <button data-page="help"><span class="ic">?</span>Help</button>
+</nav>
+<main>
+<header class="top">
+  <h1>🛰 Xgo Satellite Collision Avoidance</h1>
+  <p class="sub">Simulated satellites and debris on orbit rings. Spot conjunction warnings, plan a toy delta-v manoeuvre, step the timeline, and export your plan as JSON.</p>
+  <span class="badge">v1000.0</span><span class="badge price">US$19</span><span class="badge">Offline · local only</span><span class="badge">Simulation only</span>
+  <div class="stats">
+    <div class="stat"><b id="statObjects">0</b><span>Objects</span></div>
+    <div class="stat"><b id="statWarnings">0</b><span>Warnings</span></div>
+    <div class="stat"><b id="statCritical">0</b><span>Critical</span></div>
+    <div class="stat"><b id="statTime">T+0m</b><span>Sim time</span></div>
+  </div>
+  <p class="small" style="margin:12px 0 0"><strong>Honest limits:</strong> simulation only. No real satellite tracking, no TLE data, no live positions, and no flight control. Nothing here can move a real spacecraft.</p>
+</header>
+
+<section class="page on" id="page-orbit">
+  <div class="card">
+    <h2>Orbit map</h2>
+    <canvas id="orbit" width="640" height="640" aria-label="Simulated orbit rings with satellites and debris"></canvas>
+    <div class="legend">
+      <span><span class="dot" style="background:#34d399"></span>Your fleet</span>
+      <span><span class="dot" style="background:#22d3ee"></span>Other satellite</span>
+      <span><span class="dot" style="background:#fb7185"></span>Debris</span>
+      <span><span class="dot" style="background:#fbbf24"></span>Selected</span>
+    </div>
+    <p class="small" id="orbitSummary"></p>
+    <div class="row noPrint" style="margin-top:10px">
+      <button class="act" id="playBtn">▶ Play</button>
+      <button class="ghost" id="step1">Step +1 min</button>
+      <button class="ghost" id="step10">Step +10 min</button>
+      <button class="ghost" id="step60">Step +60 min</button>
+      <button class="ghost" id="resetTime">Reset time</button>
+    </div>
+    <p class="msg" id="orbitMsg" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Selected object</h2>
+    <div id="selectedOut"></div>
+    <div class="row noPrint">
+      <button class="ghost" id="planForSelected">Plan manoeuvre for selected</button>
+      <button class="ghost" id="alertsBtn">View conjunction warnings</button>
+    </div>
+    <h3>Tap an object to select it</h3>
+    <div class="posGrid" id="posGrid"></div>
+  </div>
+</section>
+
+<section class="page" id="page-alerts">
+  <div class="card">
+    <h2>Conjunction warnings</h2>
+    <p class="sub">Projected closest approach over the next 120 simulated minutes. A conjunction is a predicted close pass — in this toy 2D model only.</p>
+    <div class="row noPrint" style="margin:12px 0">
+      <button class="ghost on" data-filter="all">All warnings</button>
+      <button class="ghost" data-filter="own">My fleet only</button>
+      <button class="ghost" data-filter="critical">Critical / high</button>
+      <button class="act" id="rescan">Rescan now</button>
+    </div>
+    <p class="msg" id="alertMsg" role="status"></p>
+    <div id="alertList"></div>
+  </div>
+</section>
+
+<section class="page" id="page-manoeuvre">
+  <div class="card">
+    <h2>Manoeuvre planner</h2>
+    <p class="sub">Toy delta-v planner. Fuel uses the rocket equation; altitude and phase shifts are simplified teaching estimates, not flight dynamics.</p>
+    <div class="grid2">
+      <div>
+        <label for="mvSat">Your satellite</label>
+        <select id="mvSat"></select>
+        <label for="mvDir">Burn direction</label>
+        <select id="mvDir">
+          <option value="prograde">Prograde — raise orbit, drift ahead</option>
+          <option value="retrograde">Retrograde — lower orbit, drift back</option>
+          <option value="radial">Radial — phase shift only (toy)</option>
+        </select>
+        <label for="mvDvRange">Delta-v (m/s): <span id="mvDvLabel">5.0</span></label>
+        <input type="range" id="mvDvRange" min="0.1" max="20" step="0.1" value="5">
+        <label for="mvDv">Delta-v exact (m/s)</label>
+        <input type="number" id="mvDv" min="0.1" max="50" step="0.1" value="5">
+      </div>
+      <div>
+        <h3 style="margin-top:0">Estimate</h3>
+        <dl class="kv" id="mvOut"></dl>
+        <p class="small" id="mvVerdict"></p>
+      </div>
+    </div>
+    <div class="row noPrint">
+      <button class="act" id="applyMv">Apply manoeuvre (simulation)</button>
+      <button class="ghost" id="undoMv">Undo last manoeuvre</button>
+      <button class="ghost" id="suggestMv">Suggest smallest useful burn</button>
+    </div>
+    <p class="msg" id="mvMsg" role="status"></p>
+  </div>
+</section>
+
+<section class="page" id="page-objects">
+  <div class="card">
+    <h2>Objects</h2>
+    <div class="row noPrint" style="margin-bottom:12px">
+      <button class="ghost on" data-ofilter="all">All</button>
+      <button class="ghost" data-ofilter="own">My fleet</button>
+      <button class="ghost" data-ofilter="satellite">Satellites</button>
+      <button class="ghost" data-ofilter="debris">Debris</button>
+      <button class="act" id="addDebris">Add simulated debris</button>
+      <button class="ghost" id="resetDemo">Reset demo fleet</button>
+    </div>
+    <div id="objectList"></div>
+    <p class="msg" id="objMsg" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Add an object</h2>
+    <div class="grid2">
+      <div><label for="newName">Name</label><input id="newName" maxlength="24" placeholder="e.g. XGO-4"></div>
+      <div><label for="newType">Type</label>
+        <select id="newType"><option value="own">My fleet satellite</option><option value="satellite">Other satellite</option><option value="debris">Debris</option></select></div>
+      <div><label for="newAlt">Altitude (km, 300–2000)</label><input type="number" id="newAlt" value="550" min="300" max="2000"></div>
+      <div><label for="newAngle">Angle on ring (0–359°)</label><input type="number" id="newAngle" value="45" min="0" max="359"></div>
+      <div><label for="newDir">Path direction</label>
+        <select id="newDir"><option value="1">Prograde (normal)</option><option value="-1">Crossing / retrograde (simplified)</option></select></div>
+    </div>
+    <div class="row noPrint" style="margin-top:12px"><button class="act" id="addObject">Add object</button></div>
+  </div>
+</section>
+
+<section class="page" id="page-timeline">
+  <div class="card">
+    <h2>Timeline</h2>
+    <p class="sub">Simulation steps, warnings and manoeuvres, newest first.</p>
+    <div class="row noPrint" style="margin:12px 0">
+      <button class="ghost" id="tlStep">Step +10 min</button>
+      <button class="ghost" id="clearLog">Clear log</button>
+    </div>
+    <label for="noteText">Add a note to the timeline</label>
+    <input id="noteText" maxlength="140" placeholder="e.g. Watching XGO-2 pass">
+    <div class="row noPrint" style="margin-top:10px"><button class="act" id="addNote">Add note</button></div>
+    <p class="msg" id="tlMsg" role="status"></p>
+    <ul class="timeline" id="timelineList" style="margin-top:14px"></ul>
+  </div>
+</section>
+
+<section class="page" id="page-export">
+  <div class="card">
+    <h2>Export / import JSON</h2>
+    <p class="sub">Your whole simulated scenario — objects, time, warnings, manoeuvres and timeline — as JSON. It stays on this device unless you copy or download it.</p>
+    <div class="row noPrint" style="margin:12px 0">
+      <button class="act" id="genExport">Generate JSON</button>
+      <button class="ghost" id="copyExport">Copy JSON</button>
+      <button class="ghost" id="downloadExport">Download .json</button>
+      <button class="ghost" id="printReport">Print report</button>
+    </div>
+    <label for="exportText">Scenario JSON</label>
+    <textarea id="exportText" spellcheck="false" placeholder="Press Generate JSON, or paste a scenario here to import it."></textarea>
+    <div class="row noPrint" style="margin-top:10px">
+      <button class="ghost" id="importJson">Import pasted JSON</button>
+    </div>
+    <p class="msg" id="exportMsg" role="status"></p>
+  </div>
+</section>
+
+<section class="page" id="page-settings">
+  <div class="card">
+    <h2>Settings</h2>
+    <h3>Accent colour</h3>
+    <div class="row noPrint">
+      <button class="ghost" data-accent="#22d3ee">Cyan</button>
+      <button class="ghost" data-accent="#34d399">Green</button>
+      <button class="ghost" data-accent="#fbbf24">Amber</button>
+      <button class="ghost" data-accent="#a78bfa">Violet</button>
+    </div>
+    <h3>Text size</h3>
+    <div class="row noPrint">
+      <button class="ghost" data-font="15px">Small</button>
+      <button class="ghost" data-font="16px">Medium</button>
+      <button class="ghost" data-font="18px">Large</button>
+    </div>
+    <label for="threshold">Warning threshold — projected miss distance (km, 10–300)</label>
+    <input type="number" id="threshold" min="10" max="300" step="5" value="75">
+    <div class="row noPrint" style="margin-top:10px"><button class="act" id="applyThreshold">Apply threshold</button></div>
+    <h3>Map display</h3>
+    <div class="row noPrint">
+      <button class="ghost" id="toggleLabels">Labels: on</button>
+      <button class="ghost" id="toggleRings">Orbit rings: on</button>
+    </div>
+    <h3>Saved data</h3>
+    <p class="small">Scenario and settings save on this device only (local storage). No account, no network.</p>
+    <div class="row noPrint"><button class="danger" id="resetAll">Reset everything</button></div>
+    <p class="msg" id="setMsg" role="status"></p>
+  </div>
+</section>
+
+<section class="page" id="page-help">
+  <div class="card">
+    <h2>Help</h2>
+    <h3>How to use it</h3>
+    <p class="small">1. On <strong>Orbit</strong>, press Play or Step to advance simulated time and watch objects move on their rings.<br>
+    2. On <strong>Alerts</strong>, review conjunction warnings sorted by closest projected pass.<br>
+    3. Tap <strong>Plan move</strong> on a warning, choose a delta-v, check the fuel cost, then apply it in the simulation.<br>
+    4. Follow every step on the <strong>Log</strong>, and save the scenario from <strong>Export</strong>.</p>
+    <h3>Words used here</h3>
+    <p class="small"><strong>Conjunction</strong> — a predicted close pass between two objects.<br>
+    <strong>Miss distance</strong> — how far apart they are at closest approach.<br>
+    <strong>TCA</strong> — time of closest approach.<br>
+    <strong>Delta-v</strong> — the change in velocity from a burn, in metres per second. Small burns, planned early, usually cost far less fuel than late panic burns.</p>
+    <h3>Honest limits</h3>
+    <p class="small">Simulation only, for learning and planning practice. This app has no real satellite tracking, no TLE (two-line element) data, no live positions, no collision probability from real covariance data, and no flight control. The 2D rings flatten real 3D orbits, and the manoeuvre maths is a toy model. Real operators use tracked catalogue data and specialist flight-dynamics teams.</p>
+    <h3>Privacy</h3>
+    <p class="small">Offline and local only. No external scripts, links or network calls. Your scenario is stored only in this browser on this device.</p>
+    <div class="row noPrint"><button class="act" id="helpStart">Start on the orbit map</button></div>
+  </div>
+</section>
+
+<footer>© 2026 Joel Garland / Xgo — All rights reserved.<br>Xgo Satellite Collision Avoidance v1000.0 · US$19 · Simulation only — no real tracking, TLE data or flight control.</footer>
+</main>
+<script>
+(function(){
+'use strict';
+var KEY='xgo-satellite-collision-avoidance-v1000';
+var EARTH_R=6371, G0=9.80665;
+function seedObjects(){return [
+ {id:'xgo1',name:'XGO-1',type:'own',alt:550,angle:10,dir:1,mass:260,isp:220,fuel:18},
+ {id:'xgo2',name:'XGO-2',type:'own',alt:700,angle:140,dir:1,mass:320,isp:230,fuel:22},
+ {id:'xgo3',name:'XGO-3',type:'own',alt:850,angle:260,dir:1,mass:240,isp:210,fuel:14},
+ {id:'deb7',name:'DEBRIS-7',type:'debris',alt:552,angle:10.4,dir:1,mass:12,isp:0,fuel:0},
+ {id:'deb12',name:'DEBRIS-12',type:'debris',alt:698,angle:140.15,dir:1,mass:30,isp:0,fuel:0},
+ {id:'satA',name:'ORBITAL-A',type:'satellite',alt:855,angle:261.2,dir:1,mass:500,isp:220,fuel:40},
+ {id:'satB',name:'ORBITAL-B',type:'satellite',alt:400,angle:80,dir:1,mass:180,isp:200,fuel:10},
+ {id:'satC',name:'ORBITAL-C',type:'satellite',alt:1200,angle:200,dir:1,mass:900,isp:240,fuel:60},
+ {id:'deb3',name:'DEBRIS-3',type:'debris',alt:410,angle:205,dir:1,mass:8,isp:0,fuel:0},
+ {id:'deb21',name:'DEBRIS-21',type:'debris',alt:705,angle:40,dir:-1,mass:20,isp:0,fuel:0},
+ {id:'deb33',name:'DEBRIS-33',type:'debris',alt:560,angle:300,dir:-1,mass:15,isp:0,fuel:0},
+ {id:'satD',name:'ORBITAL-D',type:'satellite',alt:550,angle:190,dir:1,mass:350,isp:225,fuel:25},
+ {id:'deb9',name:'DEBRIS-9',type:'debris',alt:1205,angle:20,dir:1,mass:45,isp:0,fuel:0},
+ {id:'satE',name:'ORBITAL-E',type:'satellite',alt:850,angle:30,dir:1,mass:420,isp:215,fuel:30}
+];}
+function freshState(){return {objects:seedObjects(),simMinutes:0,selectedId:'xgo1',threshold:75,
+ settings:{accent:'#22d3ee',font:'16px',labels:true,rings:true},
+ timeline:[{t:0,text:'Simulation started with the demo fleet (simulated objects only).',warn:false}],
+ manoeuvres:[],lastUndo:null,counter:0};}
+var state=freshState();
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&Array.isArray(p.objects)&&p.objects.length>=2)state=Object.assign(freshState(),p);}}catch(e){}
+var alertFilter='all',objectFilter='all',playing=false,playTimer=null;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function norm(a){return ((a%360)+360)%360;}
+function periodMin(alt){return 2*Math.PI*Math.sqrt(Math.pow(EARTH_R+alt,3)/398600)/60;}
+function speedDegMin(o){return o.dir*360/periodMin(o.alt);}
+function posAt(o,minutesAhead){var r=EARTH_R+o.alt,a=(o.angle+speedDegMin(o)*(minutesAhead||0))*Math.PI/180;return{x:r*Math.cos(a),y:r*Math.sin(a),r:r};}
+function distAt(a,b,t){var pa=posAt(a,t),pb=posAt(b,t);return Math.hypot(pa.x-pb.x,pa.y-pb.y);}
+function projected(a,b,horizon){var best={dist:Infinity,t:0};for(var t=0;t<=(horizon||120);t+=1){var d=distAt(a,b,t);if(d<best.dist)best={dist:d,t:t};}return best;}
+function levelFor(d){if(d<10)return'CRITICAL';if(d<25)return'HIGH';return'WATCH';}
+function computeConjunctions(objects,threshold){
+ var list=[];
+ for(var i=0;i<objects.length;i++)for(var j=i+1;j<objects.length;j++){
+  var a=objects[i],b=objects[j],now=distAt(a,b,0);
+  if(now>threshold*4 && Math.abs(a.alt-b.alt)>threshold)continue;
+  var pr=projected(a,b,120);
+  if(pr.dist<=threshold)list.push({aId:a.id,bId:b.id,aName:a.name,bName:b.name,aType:a.type,bType:b.type,
+   own:(a.type==='own'||b.type==='own'),now:now,miss:pr.dist,tca:pr.t,level:levelFor(pr.dist),
+   score:Math.max(1,Math.min(99,Math.round(100-pr.dist)))});
+ }
+ list.sort(function(x,y){return x.miss-y.miss;});
+ return list;
+}
+function byId(id){return state.objects.find(function(o){return o.id===id;});}
+function fuelCostKg(sat,dv){if(!sat||!sat.isp||dv<=0)return 0;return sat.mass*(1-Math.exp(-dv/(sat.isp*G0)));}
+function manoeuvreEffect(dir,dv){
+ if(dir==='prograde')return{altChange:dv*1.8,phaseChange:dv*0.08};
+ if(dir==='retrograde')return{altChange:-dv*1.8,phaseChange:-dv*0.08};
+ return{altChange:0,phaseChange:dv*0.05};
+}
+function applyEffectCopy(sat,dir,dv){var e=manoeuvreEffect(dir,dv);var c=Object.assign({},sat);
+ c.alt=Math.max(300,Math.min(2000,sat.alt+e.altChange));c.angle=norm(sat.angle+e.phaseChange);return c;}
+function nearestPartner(sat,objects){
+ var best=null;
+ objects.forEach(function(o){if(o.id===sat.id)return;var pr=projected(sat,o,120);
+  if(!best||pr.dist<best.miss)best={obj:o,miss:pr.dist,tca:pr.t,now:distAt(sat,o,0)};});
+ return best;
+}
+function logEvent(text,warn){state.timeline.unshift({t:state.simMinutes,text:text,warn:!!warn});
+ if(state.timeline.length>200)state.timeline.length=200;}
+function fmt(n,d){return Number(n).toFixed(d==null?1:d);}
+function showPage(page){
+ document.querySelectorAll('.page').forEach(function(s){s.classList.toggle('on',s.id==='page-'+page);});
+ document.querySelectorAll('nav.rail button').forEach(function(b){b.classList.toggle('on',b.dataset.page===page);});
+}
+document.querySelectorAll('nav.rail button').forEach(function(b){b.addEventListener('click',function(){showPage(b.dataset.page);});});
+
+function draw(){
+ var cv=$('orbit');if(!cv)return;
+ var summary=state.objects.length+' simulated objects · T+'+state.simMinutes+' min · threshold '+state.threshold+' km';
+ $('orbitSummary').textContent=summary;
+ var ctx=null;try{ctx=cv.getContext&&cv.getContext('2d');}catch(e){ctx=null;}
+ if(!ctx)return;
+ var W=cv.width,H=cv.height,cx=W/2,cy=H/2,maxR=EARTH_R+2000,scale=(W/2-26)/maxR;
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#03090f';ctx.fillRect(0,0,W,H);
+ if(state.settings.rings){
+  [400,550,700,850,1200,1600,2000].forEach(function(alt){
+   ctx.beginPath();ctx.arc(cx,cy,(EARTH_R+alt)*scale,0,Math.PI*2);
+   ctx.strokeStyle='rgba(56,130,170,.35)';ctx.lineWidth=1;ctx.stroke();
+   if(state.settings.labels){ctx.fillStyle='rgba(143,179,199,.8)';ctx.font='11px monospace';
+    ctx.fillText(alt+' km',cx+4,cy-(EARTH_R+alt)*scale+12);}
+  });
+ }
+ var warns=computeConjunctions(state.objects,state.threshold);
+ ctx.setLineDash([5,5]);
+ warns.forEach(function(w){var a=byId(w.aId),b=byId(w.bId);if(!a||!b)return;
+  var pa=posAt(a,0),pb=posAt(b,0);
+  ctx.beginPath();ctx.moveTo(cx+pa.x*scale,cy-pa.y*scale);ctx.lineTo(cx+pb.x*scale,cy-pb.y*scale);
+  ctx.strokeStyle=w.level==='CRITICAL'?'rgba(251,113,133,.95)':'rgba(251,191,36,.8)';ctx.lineWidth=1.6;ctx.stroke();});
+ ctx.setLineDash([]);
+ var eg=ctx.createRadialGradient(cx-14,cy-14,6,cx,cy,EARTH_R*scale);
+ eg.addColorStop(0,'#38bdf8');eg.addColorStop(.65,'#0369a1');eg.addColorStop(1,'#082f49');
+ ctx.beginPath();ctx.arc(cx,cy,EARTH_R*scale,0,Math.PI*2);ctx.fillStyle=eg;ctx.fill();
+ ctx.fillStyle='#e0f2fe';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText('EARTH',cx,cy+4);ctx.textAlign='left';
+ state.objects.forEach(function(o){var p=posAt(o,0),x=cx+p.x*scale,y=cy-p.y*scale;
+  var col=o.id===state.selectedId?'#fbbf24':o.type==='own'?'#34d399':o.type==='debris'?'#fb7185':'#22d3ee';
+  ctx.beginPath();ctx.arc(x,y,o.id===state.selectedId?7:5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+  ctx.strokeStyle='#e6f4fb';ctx.lineWidth=1;ctx.stroke();
+  if(state.settings.labels){ctx.fillStyle='#cfeaf7';ctx.font='10px monospace';ctx.fillText(o.name,x+8,y-6);}
+ });
+}
+function renderStats(warns){
+ $('statObjects').textContent=state.objects.length;
+ $('statWarnings').textContent=warns.length;
+ $('statCritical').textContent=warns.filter(function(w){return w.level==='CRITICAL';}).length;
+ $('statTime').textContent='T+'+state.simMinutes+'m';
+}
+function renderSelected(){
+ var o=byId(state.selectedId)||state.objects[0];if(!o){$('selectedOut').innerHTML='<p class="small">No objects.</p>';return;}
+ state.selectedId=o.id;
+ var near=nearestPartner(o,state.objects);
+ var typeLabel=o.type==='own'?'My fleet satellite':o.type==='debris'?'Debris':'Other satellite';
+ $('selectedOut').innerHTML='<div class="item"><div class="row"><strong>'+esc(o.name)+'</strong><span class="tag '+(o.type==='own'?'own':o.type==='debris'?'debris':'')+'">'+typeLabel+'</span></div>'+
+ '<dl class="kv"><dt>Altitude</dt><dd>'+fmt(o.alt,0)+' km</dd><dt>Angle on ring</dt><dd>'+fmt(norm(o.angle),1)+'°</dd>'+
+ '<dt>Orbital period (toy)</dt><dd>'+fmt(periodMin(o.alt),1)+' min</dd><dt>Path</dt><dd>'+(o.dir<0?'Crossing / retrograde':'Prograde')+'</dd>'+
+ (o.type==='own'?'<dt>Fuel remaining</dt><dd>'+fmt(o.fuel,2)+' kg</dd>':'')+
+ (near?'<dt>Nearest projected pass</dt><dd>'+esc(near.obj.name)+' · '+fmt(near.miss,1)+' km in '+near.tca+' min</dd>':'')+'</dl></div>';
+ $('posGrid').innerHTML=state.objects.map(function(x){
+  return '<button class="ghost'+(x.id===state.selectedId?' on':'')+'" data-select="'+esc(x.id)+'">'+esc(x.name)+'<br><span class="small">'+fmt(x.alt,0)+' km · '+fmt(norm(x.angle),0)+'°</span></button>';}).join('');
+ document.querySelectorAll('[data-select]').forEach(function(b){b.addEventListener('click',function(){
+  state.selectedId=b.dataset.select;save();renderAll();$('orbitMsg').textContent='Selected '+(byId(state.selectedId)||{}).name+'.';});});
+}
+function renderAlerts(warns){
+ var list=warns.filter(function(w){
+  if(alertFilter==='own')return w.own;
+  if(alertFilter==='critical')return w.level==='CRITICAL'||w.level==='HIGH';
+  return true;});
+ if(!list.length){$('alertList').innerHTML='<div class="item"><strong>✓ Clear</strong><p>No conjunction warnings in this view over the next 120 simulated minutes.</p></div>';return;}
+ $('alertList').innerHTML=list.map(function(w,i){
+  var ownId=byId(w.aId)&&byId(w.aId).type==='own'?w.aId:(byId(w.bId)&&byId(w.bId).type==='own'?w.bId:'');
+  return '<div class="item"><div class="row"><strong>'+esc(w.aName)+' ↔ '+esc(w.bName)+'</strong>'+
+  '<span class="tag '+w.level.toLowerCase()+'">'+w.level+'</span></div>'+
+  '<p>Projected miss distance <strong>'+fmt(w.miss,1)+' km</strong> at TCA T+'+(state.simMinutes+w.tca)+' min (in '+w.tca+' min) · now '+fmt(w.now,1)+' km apart · toy risk score '+w.score+'/99'+(w.own?' · involves your fleet':'')+'</p>'+
+  '<div class="row noPrint">'+(ownId?'<button class="act" data-plan="'+esc(ownId)+'">Plan move</button>':'')+
+  '<button class="ghost" data-watch="'+esc(w.aId)+'">Watch '+esc(w.aName)+'</button></div></div>';}).join('');
+ document.querySelectorAll('[data-plan]').forEach(function(b){b.addEventListener('click',function(){
+  state.selectedId=b.dataset.plan;$('mvSat').value=b.dataset.plan;save();renderAll();showPage('manoeuvre');
+  $('mvMsg').textContent='Planning a manoeuvre for '+(byId(b.dataset.plan)||{}).name+'.';});});
+ document.querySelectorAll('[data-watch]').forEach(function(b){b.addEventListener('click',function(){
+  state.selectedId=b.dataset.watch;save();renderAll();showPage('orbit');});});
+}
+function renderManoeuvre(){
+ var own=state.objects.filter(function(o){return o.type==='own';});
+ var sel=$('mvSat'),prev=sel.value;
+ sel.innerHTML=own.map(function(o){return '<option value="'+esc(o.id)+'">'+esc(o.name)+' — '+fmt(o.alt,0)+' km · '+fmt(o.fuel,2)+' kg fuel</option>';}).join('');
+ if(own.some(function(o){return o.id===prev;}))sel.value=prev;
+ else if(own.some(function(o){return o.id===state.selectedId;}))sel.value=state.selectedId;
+ var sat=byId(sel.value);
+ if(!sat){$('mvOut').innerHTML='<dt>No fleet satellite</dt><dd>Add one in Objects</dd>';$('mvVerdict').textContent='';return;}
+ var dv=parseFloat($('mvDv').value)||0,dir=$('mvDir').value;
+ $('mvDvLabel').textContent=fmt(dv,1);
+ var cost=fuelCostKg(sat,dv),eff=manoeuvreEffect(dir,dv),moved=applyEffectCopy(sat,dir,dv);
+ var before=nearestPartner(sat,state.objects);
+ var after=before?projected(moved,before.obj,120):null;
+ $('mvOut').innerHTML=
+  '<dt>Satellite</dt><dd>'+esc(sat.name)+'</dd>'+
+  '<dt>Delta-v</dt><dd>'+fmt(dv,1)+' m/s '+esc(dir)+'</dd>'+
+  '<dt>Fuel cost (rocket eq.)</dt><dd>'+fmt(cost,3)+' kg</dd>'+
+  '<dt>Fuel after burn</dt><dd>'+fmt(sat.fuel-cost,2)+' kg</dd>'+
+  '<dt>Altitude change (toy)</dt><dd>'+(eff.altChange>=0?'+':'')+fmt(eff.altChange,1)+' km → '+fmt(moved.alt,0)+' km</dd>'+
+  '<dt>Phase shift (toy)</dt><dd>'+(eff.phaseChange>=0?'+':'')+fmt(eff.phaseChange,2)+'°</dd>'+
+  (before?'<dt>Nearest pass before</dt><dd>'+esc(before.obj.name)+' · '+fmt(before.miss,1)+' km</dd>'+
+  '<dt>Nearest pass after</dt><dd>'+esc(before.obj.name)+' · '+fmt(after.dist,1)+' km</dd>':'');
+ var okFuel=cost<=sat.fuel,improves=before&&after&&after.dist>before.miss;
+ $('mvVerdict').textContent=!okFuel?'⚠ Not enough fuel for this burn in the simulation. Choose a smaller delta-v.':
+  before?(improves?'✓ This burn increases the projected miss distance from '+fmt(before.miss,1)+' km to '+fmt(after.dist,1)+' km.':
+   'This burn does not increase the nearest projected miss distance — try the other direction or a different size.'):'No other objects to avoid.';
+ $('applyMv').disabled=!okFuel||dv<=0;
+ return{sat:sat,dv:dv,dir:dir,cost:cost,before:before,after:after};
+}
+function renderObjects(){
+ var list=state.objects.filter(function(o){return objectFilter==='all'||o.type===objectFilter;});
+ $('objectList').innerHTML=list.length?list.map(function(o){
+  return '<div class="item"><div class="row"><strong>'+esc(o.name)+'</strong><span class="tag '+(o.type==='own'?'own':o.type==='debris'?'debris':'')+'">'+(o.type==='own'?'My fleet':o.type)+'</span></div>'+
+  '<p>'+fmt(o.alt,0)+' km · '+fmt(norm(o.angle),1)+'° · period '+fmt(periodMin(o.alt),1)+' min · '+(o.dir<0?'crossing path':'prograde')+(o.type==='own'?' · fuel '+fmt(o.fuel,2)+' kg':'')+'</p>'+
+  '<div class="row noPrint"><button class="ghost" data-selobj="'+esc(o.id)+'">Select on map</button>'+
+  '<button class="danger" data-delobj="'+esc(o.id)+'">Remove</button></div></div>';}).join('')
+  :'<div class="item"><p>No objects in this view.</p></div>';
+ document.querySelectorAll('[data-selobj]').forEach(function(b){b.addEventListener('click',function(){
+  state.selectedId=b.dataset.selobj;save();renderAll();showPage('orbit');});});
+ document.querySelectorAll('[data-delobj]').forEach(function(b){b.addEventListener('click',function(){
+  if(state.objects.length<=2){$('objMsg').textContent='Keep at least 2 objects in the simulation.';return;}
+  var o=byId(b.dataset.delobj);
+  state.objects=state.objects.filter(function(x){return x.id!==b.dataset.delobj;});
+  if(state.selectedId===b.dataset.delobj)state.selectedId=state.objects[0].id;
+  logEvent('Removed '+(o?o.name:'object')+' from the simulation.');save();renderAll();
+  $('objMsg').textContent='Removed '+(o?o.name:'object')+'.';});});
+}
+function renderTimeline(){
+ $('timelineList').innerHTML=state.timeline.map(function(e){
+  return '<li class="'+(e.warn?'warnEv':'')+'"><time>T+'+e.t+' min</time>'+esc(e.text)+'</li>';}).join('')||'<li>No events yet.</li>';
+}
+function renderSettings(){
+ document.documentElement.style.setProperty('--accent',state.settings.accent);
+ document.documentElement.style.setProperty('--fs',state.settings.font);
+ $('threshold').value=state.threshold;
+ $('toggleLabels').textContent='Labels: '+(state.settings.labels?'on':'off');
+ $('toggleRings').textContent='Orbit rings: '+(state.settings.rings?'on':'off');
+ document.querySelectorAll('[data-accent]').forEach(function(b){b.classList.toggle('on',b.dataset.accent===state.settings.accent);});
+ document.querySelectorAll('[data-font]').forEach(function(b){b.classList.toggle('on',b.dataset.font===state.settings.font);});
+}
+function renderAll(){
+ var warns=computeConjunctions(state.objects,state.threshold);
+ renderStats(warns);draw();renderSelected();renderAlerts(warns);renderManoeuvre();renderObjects();renderTimeline();renderSettings();
+ return warns;
+}
+function stepSim(minutes,quiet){
+ state.simMinutes+=minutes;
+ state.objects.forEach(function(o){o.angle=norm(o.angle+speedDegMin(o)*minutes);});
+ var warns=computeConjunctions(state.objects,state.threshold);
+ var crit=warns.filter(function(w){return w.level==='CRITICAL'||w.level==='HIGH';});
+ if(!quiet)logEvent('Stepped +'+minutes+' min to T+'+state.simMinutes+'. '+warns.length+' warning(s), '+crit.length+' critical/high.',crit.length>0);
+ save();renderAll();
+ return warns;
+}
+function stopPlay(){playing=false;if(playTimer)clearInterval(playTimer);playTimer=null;$('playBtn').textContent='▶ Play';}
+$('playBtn').addEventListener('click',function(){
+ if(playing){stopPlay();$('orbitMsg').textContent='Paused at T+'+state.simMinutes+' min.';return;}
+ playing=true;$('playBtn').textContent='⏸ Pause';
+ $('orbitMsg').textContent='Playing — 1 simulated minute per tick.';
+ playTimer=setInterval(function(){stepSim(1,true);},800);
+});
+$('step1').addEventListener('click',function(){stepSim(1);$('orbitMsg').textContent='Stepped to T+'+state.simMinutes+' min.';});
+$('step10').addEventListener('click',function(){stepSim(10);$('orbitMsg').textContent='Stepped to T+'+state.simMinutes+' min.';});
+$('step60').addEventListener('click',function(){stepSim(60);$('orbitMsg').textContent='Stepped to T+'+state.simMinutes+' min.';});
+$('tlStep').addEventListener('click',function(){stepSim(10);$('tlMsg').textContent='Stepped to T+'+state.simMinutes+' min.';});
+$('resetTime').addEventListener('click',function(){stopPlay();var keep=state.settings;state=freshState();state.settings=keep;
+ save();renderAll();$('orbitMsg').textContent='Simulation reset to T+0 with the demo fleet.';});
+$('alertsBtn').addEventListener('click',function(){showPage('alerts');});
+$('planForSelected').addEventListener('click',function(){
+ var o=byId(state.selectedId);
+ if(o&&o.type==='own'){$('mvSat').value=o.id;renderManoeuvre();showPage('manoeuvre');}
+ else{showPage('manoeuvre');$('mvMsg').textContent='Selected object is not in your fleet — pick one of your satellites to manoeuvre.';}
+});
+$('orbit').addEventListener('click',function(ev){
+ var cv=$('orbit'),r=cv.getBoundingClientRect();if(!r.width)return;
+ var x=(ev.clientX-r.left)/r.width*cv.width,y=(ev.clientY-r.top)/r.height*cv.height;
+ var cx=cv.width/2,cy=cv.height/2,scale=(cv.width/2-26)/(EARTH_R+2000),best=null,bd=1e9;
+ state.objects.forEach(function(o){var p=posAt(o,0),d=Math.hypot(cx+p.x*scale-x,cy-p.y*scale-y);if(d<bd){bd=d;best=o;}});
+ if(best&&bd<60){state.selectedId=best.id;save();renderAll();$('orbitMsg').textContent='Selected '+best.name+'.';}
+});
+document.querySelectorAll('[data-filter]').forEach(function(b){b.addEventListener('click',function(){
+ alertFilter=b.dataset.filter;
+ document.querySelectorAll('[data-filter]').forEach(function(x){x.classList.toggle('on',x===b);});
+ renderAll();});});
+$('rescan').addEventListener('click',function(){var w=renderAll();
+ $('alertMsg').textContent='Rescanned at T+'+state.simMinutes+': '+w.length+' warning(s) within '+state.threshold+' km.';});
+['mvSat','mvDir'].forEach(function(id){$(id).addEventListener('change',renderManoeuvre);});
+$('mvDvRange').addEventListener('input',function(){$('mvDv').value=$('mvDvRange').value;renderManoeuvre();});
+$('mvDv').addEventListener('input',function(){var v=parseFloat($('mvDv').value);
+ if(!isNaN(v))$('mvDvRange').value=Math.max(0.1,Math.min(20,v));renderManoeuvre();});
+$('applyMv').addEventListener('click',function(){
+ var plan=renderManoeuvre();if(!plan)return;
+ if(plan.dv<=0||plan.dv>50){$('mvMsg').textContent='Enter a delta-v between 0.1 and 50 m/s.';return;}
+ if(plan.cost>plan.sat.fuel){$('mvMsg').textContent='Not enough fuel for that burn.';return;}
+ state.lastUndo=JSON.parse(JSON.stringify({objects:state.objects,manoeuvres:state.manoeuvres}));
+ var moved=applyEffectCopy(plan.sat,plan.dir,plan.dv);
+ plan.sat.alt=moved.alt;plan.sat.angle=moved.angle;plan.sat.fuel=Math.max(0,plan.sat.fuel-plan.cost);
+ var rec={t:state.simMinutes,sat:plan.sat.name,dir:plan.dir,dv:plan.dv,fuelKg:Number(plan.cost.toFixed(3)),
+  missBeforeKm:plan.before?Number(plan.before.miss.toFixed(1)):null,
+  missAfterKm:plan.after?Number(plan.after.dist.toFixed(1)):null};
+ state.manoeuvres.push(rec);
+ logEvent('Manoeuvre: '+plan.sat.name+' '+plan.dir+' '+fmt(plan.dv,1)+' m/s, fuel '+fmt(plan.cost,3)+' kg'+
+  (plan.before?', nearest miss '+fmt(plan.before.miss,1)+' → '+fmt(plan.after.dist,1)+' km':'')+'.');
+ state.selectedId=plan.sat.id;save();renderAll();
+ $('mvMsg').textContent='✓ Manoeuvre applied in simulation: '+plan.sat.name+' '+plan.dir+' '+fmt(plan.dv,1)+' m/s.';
+});
+$('undoMv').addEventListener('click',function(){
+ if(!state.lastUndo){$('mvMsg').textContent='Nothing to undo yet.';return;}
+ state.objects=state.lastUndo.objects;state.manoeuvres=state.lastUndo.manoeuvres;state.lastUndo=null;
+ logEvent('Undid the last manoeuvre.');save();renderAll();$('mvMsg').textContent='Last manoeuvre undone.';
+});
+$('suggestMv').addEventListener('click',function(){
+ var sat=byId($('mvSat').value);if(!sat){$('mvMsg').textContent='Add a fleet satellite first.';return;}
+ var before=nearestPartner(sat,state.objects);if(!before){$('mvMsg').textContent='No other objects.';return;}
+ var dirs=['prograde','retrograde','radial'],found=null;
+ for(var dv=0.5;dv<=20&&!found;dv+=0.5){for(var k=0;k<dirs.length;k++){
+  var moved=applyEffectCopy(sat,dirs[k],dv),after=projected(moved,before.obj,120);
+  if(after.dist>state.threshold&&fuelCostKg(sat,dv)<=sat.fuel){found={dv:dv,dir:dirs[k],miss:after.dist};break;}}}
+ if(!found){$('mvMsg').textContent='No burn up to 20 m/s clears the '+state.threshold+' km threshold against '+before.obj.name+' in this toy model — try stepping time or a bigger threshold check.';return;}
+ $('mvDir').value=found.dir;$('mvDv').value=found.dv;$('mvDvRange').value=found.dv;renderManoeuvre();
+ $('mvMsg').textContent='Suggested: '+found.dir+' '+fmt(found.dv,1)+' m/s → projected miss '+fmt(found.miss,1)+' km. Review, then Apply.';
+});
+document.querySelectorAll('[data-ofilter]').forEach(function(b){b.addEventListener('click',function(){
+ objectFilter=b.dataset.ofilter;
+ document.querySelectorAll('[data-ofilter]').forEach(function(x){x.classList.toggle('on',x===b);});
+ renderObjects();});});
+function addObject(o){state.objects.push(o);state.selectedId=o.id;
+ logEvent('Added '+o.name+' ('+o.type+') at '+fmt(o.alt,0)+' km.');save();renderAll();}
+$('addObject').addEventListener('click',function(){
+ var name=$('newName').value.trim(),alt=parseFloat($('newAlt').value),angle=parseFloat($('newAngle').value);
+ if(!name){$('objMsg').textContent='Give the object a name first.';return;}
+ if(state.objects.some(function(o){return o.name.toLowerCase()===name.toLowerCase();})){$('objMsg').textContent='That name is already used — pick another.';return;}
+ if(isNaN(alt)||alt<300||alt>2000){$('objMsg').textContent='Altitude must be 300–2000 km.';return;}
+ if(isNaN(angle)||angle<0||angle>359){$('objMsg').textContent='Angle must be 0–359°.';return;}
+ var type=$('newType').value;
+ addObject({id:'obj'+(++state.counter)+'-'+Date.now(),name:name,type:type,alt:alt,angle:angle,
+  dir:parseInt($('newDir').value,10)||1,mass:type==='own'?280:100,isp:type==='own'?220:0,fuel:type==='own'?16:0});
+ $('newName').value='';$('objMsg').textContent='Added '+name+'.';
+});
+$('addDebris').addEventListener('click',function(){
+ state.counter++;var n=state.counter;
+ addObject({id:'deb-auto-'+n+'-'+Date.now(),name:'DEBRIS-X'+n,type:'debris',
+  alt:400+((n*137)%900),angle:(n*47)%360,dir:n%3===0?-1:1,mass:10,isp:0,fuel:0});
+ $('objMsg').textContent='Added simulated debris DEBRIS-X'+n+'.';
+});
+$('resetDemo').addEventListener('click',function(){var keep=state.settings;state=freshState();state.settings=keep;
+ save();renderAll();$('objMsg').textContent='Demo fleet restored.';});
+$('addNote').addEventListener('click',function(){
+ var t=$('noteText').value.trim();if(!t){$('tlMsg').textContent='Write a note first.';return;}
+ logEvent('Note: '+t);$('noteText').value='';save();renderAll();$('tlMsg').textContent='Note added at T+'+state.simMinutes+'.';
+});
+$('clearLog').addEventListener('click',function(){
+ state.timeline=[{t:state.simMinutes,text:'Log cleared. Simulation continues at T+'+state.simMinutes+'.',warn:false}];
+ save();renderAll();$('tlMsg').textContent='Timeline cleared.';});
+function exportData(){
+ var warns=computeConjunctions(state.objects,state.threshold);
+ return{app:'Xgo Satellite Collision Avoidance',version:'1000.0',price:'US$19',
+  notice:'Simulation only — no real tracking, TLE data or flight control.',
+  exportedSimMinutes:state.simMinutes,thresholdKm:state.threshold,
+  objects:state.objects,warnings:warns,manoeuvres:state.manoeuvres,timeline:state.timeline};
+}
+$('genExport').addEventListener('click',function(){
+ $('exportText').value=JSON.stringify(exportData(),null,2);
+ $('exportMsg').textContent='JSON generated — '+state.objects.length+' objects, '+computeConjunctions(state.objects,state.threshold).length+' warning(s).';});
+$('copyExport').addEventListener('click',function(){
+ if(!$('exportText').value)$('genExport').click();
+ var done=function(){$('exportMsg').textContent='JSON copied to clipboard.';};
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText($('exportText').value).then(done,function(){
+   $('exportText').select();$('exportMsg').textContent='Clipboard blocked — JSON is selected, copy it manually.';});
+ }else{$('exportText').select();$('exportMsg').textContent='JSON selected — copy it manually.';}
+});
+$('downloadExport').addEventListener('click',function(){
+ if(!$('exportText').value)$('genExport').click();
+ try{
+  var blob=new Blob([$('exportText').value],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='xgo-satellite-collision-avoidance.json';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},500);
+  $('exportMsg').textContent='Download started: xgo-satellite-collision-avoidance.json';
+ }catch(e){$('exportMsg').textContent='Download not available here — copy the JSON instead.';}
+});
+$('printReport').addEventListener('click',function(){
+ if(!$('exportText').value)$('genExport').click();
+ $('exportMsg').textContent='Opening print view for the report.';
+ try{window.print();}catch(e){}
+});
+$('importJson').addEventListener('click',function(){
+ var txt=$('exportText').value.trim();if(!txt){$('exportMsg').textContent='Paste scenario JSON first.';return;}
+ try{
+  var data=JSON.parse(txt);
+  if(!data||!Array.isArray(data.objects)||data.objects.length<2)throw new Error('objects');
+  var clean=data.objects.map(function(o,i){
+   if(!o||!o.name||isNaN(parseFloat(o.alt))||isNaN(parseFloat(o.angle)))throw new Error('object');
+   var type=['own','satellite','debris'].indexOf(o.type)>=0?o.type:'satellite';
+   return{id:String(o.id||('imported-'+i)),name:String(o.name).slice(0,24),type:type,
+    alt:Math.max(300,Math.min(2000,parseFloat(o.alt))),angle:norm(parseFloat(o.angle)),
+    dir:o.dir<0?-1:1,mass:parseFloat(o.mass)||200,isp:parseFloat(o.isp)||0,fuel:parseFloat(o.fuel)||0};});
+  state.objects=clean;
+  state.simMinutes=Math.max(0,parseInt(data.exportedSimMinutes,10)||0);
+  if(data.thresholdKm)state.threshold=Math.max(10,Math.min(300,parseFloat(data.thresholdKm)||75));
+  state.manoeuvres=Array.isArray(data.manoeuvres)?data.manoeuvres:[];
+  state.timeline=Array.isArray(data.timeline)&&data.timeline.length?data.timeline:state.timeline;
+  state.selectedId=clean[0].id;state.lastUndo=null;
+  logEvent('Imported a scenario with '+clean.length+' objects.');
+  save();renderAll();$('exportMsg').textContent='✓ Imported '+clean.length+' objects.';
+ }catch(e){$('exportMsg').textContent='That JSON could not be imported — check it has an objects list with name, alt and angle.';}
+});
+document.querySelectorAll('[data-accent]').forEach(function(b){b.addEventListener('click',function(){
+ state.settings.accent=b.dataset.accent;save();renderSettings();$('setMsg').textContent='Accent colour updated.';});});
+document.querySelectorAll('[data-font]').forEach(function(b){b.addEventListener('click',function(){
+ state.settings.font=b.dataset.font;save();renderSettings();$('setMsg').textContent='Text size updated.';});});
+$('applyThreshold').addEventListener('click',function(){
+ var v=parseFloat($('threshold').value);
+ if(isNaN(v)||v<10||v>300){$('setMsg').textContent='Threshold must be 10–300 km.';return;}
+ state.threshold=v;logEvent('Warning threshold set to '+v+' km.');save();renderAll();
+ $('setMsg').textContent='Threshold set to '+v+' km — warnings rescanned.';});
+$('toggleLabels').addEventListener('click',function(){state.settings.labels=!state.settings.labels;save();renderAll();
+ $('setMsg').textContent='Map labels '+(state.settings.labels?'on':'off')+'.';});
+$('toggleRings').addEventListener('click',function(){state.settings.rings=!state.settings.rings;save();renderAll();
+ $('setMsg').textContent='Orbit rings '+(state.settings.rings?'on':'off')+'.';});
+$('resetAll').addEventListener('click',function(){stopPlay();state=freshState();
+ try{localStorage.removeItem(KEY);}catch(e){}save();renderAll();showPage('orbit');
+ $('setMsg').textContent='Everything reset to the demo fleet.';});
+$('helpStart').addEventListener('click',function(){showPage('orbit');});
+renderAll();
+window.XgoSat={getState:function(){return state;},stepSim:stepSim,computeConjunctions:computeConjunctions,
+ fuelCostKg:fuelCostKg,manoeuvreEffect:manoeuvreEffect,projected:projected,distAt:distAt,
+ periodMin:periodMin,levelFor:levelFor,exportData:exportData,showPage:showPage,seedObjects:seedObjects};
+})();
+</script>
+</body>
+</html>
