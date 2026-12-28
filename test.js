@@ -262,5 +262,16 @@ ok('every button clickable without throwing', sweepErrors === 0);
 ok('still no JS errors after sweep', errors.length === 0);
 if (errors.length) console.log(errors);
 
+// --- 3D pop-out icon rail buttons ---
+ok('3D rail marker', html.includes('3D pop-out icon rail buttons'));
+ok('3D rail perspective', html.includes('perspective:520px'));
+ok('3D rail preserve-3d', html.includes('transform-style:preserve-3d'));
+ok('3D rail pop-in animation', html.includes('@keyframes railPopIn'));
+ok('3D rail hover only on fine pointers', html.includes('@media(hover:hover) and (pointer:fine)'));
+ok('3D rail press animation', html.includes('.rail button:active'));
+ok('3D rail selected pop', html.includes('.rail button.on,.rail button.active'));
+ok('3D rail phone tap', html.includes('touch-action:manipulation'));
+ok('3D rail reduced motion', html.includes('@media(prefers-reduced-motion:reduce){.rail button'));
+
 console.log(`\n${pass}/${pass + fail} tests passed`);
 process.exit(fail ? 1 : 0);
