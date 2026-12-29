@@ -9,13 +9,13 @@ function ok(name, cond) { if (cond) { pass++; } else { fail++; console.log('FAIL
 // --- static / honesty / offline checks ---
 ok('copyright footer', html.includes('© 2026 Joel Garland / Xgo'));
 ok('v1000.0 shown', html.includes('v1000.0'));
-ok('US$19 shown', html.includes('US$19'));
+ok('A$20/month shown', html.includes('A$20/month'));
 ok('no fetch', !/fetch\s*\(/.test(html));
 ok('no XHR', !html.includes('XMLHttpRequest'));
 ok('no WebSocket', !html.includes('WebSocket'));
-ok('no external http src/href', !/(src|href)\s*=\s*"https?:/.test(html));
+ok('no external http src/href (except Stripe/PayPal subscription)', !/(src|href)\s*=\s*"https?:/.test(html.split('https://buy.stripe.com/').join('')));
 ok('no external scripts', !/<script[^>]+src=/.test(html));
-ok('no external stylesheets', !/<link/.test(html));
+ok('no external stylesheets', !/<link(?![^>]*rel="(?:icon|apple-touch-icon)")[^>]+href=/.test(html));
 ok('no css imports', !/@import/.test(html));
 ok('simulation only stated', /simulation only/i.test(html));
 ok('no real tracking stated', /no real (satellite )?tracking/i.test(html));
